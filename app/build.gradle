@@ -1,0 +1,53 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.codeup.tailweb"
+    compileSdk 35
+    ndkVersion "27.2.12479018"
+
+    defaultConfig {
+        applicationId "com.codeup.tailweb"
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0"
+
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+}
+
+def ndkRoot = android.ndkDirectory.absolutePath
+def goOut = file("$projectDir/src/main/jniLibs/arm64-v8a/libtailweb.so")
+
+tasks.register("buildGoArm64", Exec) {
+    inputs.dir(file("$rootDir/go-backend"))
+    outputs.file(goOut)
+
+    doFirst {
+        goOut.parentFile.mkdirs()
+    }
+
+    workingDir file("$rootDir/go-backend")
+    environment "ANDROID_HOME", android.sdkDirectory.absolutePath
+    environment "ANDROID_SDK_ROOT", android.sdkDirectory.absolutePath
+    environment "ANDROID_NDK_HOME", ndkRoot
+    environment "GOOS", "android"
+    environment "GOARCH", "arm64"
+    environment "GOTOOLCHAIN", "local"
+    environment "CGO_ENABLED", "1"
+    environment "CC", "$ndkRoot/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
+    environment "CGO_CFLAGS", "-I$ndkRoot/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include"
+    commandLine "go", "build", "-trimpath", "-buildmode=c-shared", "-o", goOut.absolutePath, "."
+}
+
+tasks.named("preBuild") {
+    dependsOn tasks.named("buildGoArm64")
+}
